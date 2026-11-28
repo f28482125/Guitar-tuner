@@ -82,7 +82,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
         <path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="var(--line)" stroke-width="12" stroke-linecap="round"/>
         <path id="zone" fill="none" stroke="var(--ok)" stroke-width="12"/>
         <g id="ticks"></g>
-        <line id="needle" x1="150" y1="150" x2="150" y2="40" stroke="var(--fg)" stroke-width="4" stroke-linecap="round" style="transform-origin:150px 150px;transition:transform .06s linear"/>
+        <line id="needle" x1="150" y1="150" x2="150" y2="40" stroke="var(--fg)" stroke-width="4" stroke-linecap="round"/>
         <circle cx="150" cy="150" r="7" fill="var(--fg)"/>
         <text x="22" y="163" font-size="11" fill="var(--muted)" font-family="Menlo,monospace">♭</text>
         <text x="272" y="163" font-size="11" fill="var(--muted)" font-family="Menlo,monospace">♯</text>
@@ -146,11 +146,29 @@ function renderStrings(){
 }
 $("auto").onclick=()=>{lock=-1;renderStrings();};
 
-function pt(c,r){const a=Math.PI*(1-(c+50)/100);return[150+r*Math.cos(a),150-r*Math.sin(a)];}
+/* gauge scale: fine near the centre, compressed toward the ends (like a speedometer),
+   so the needle keeps moving even when the string is far off */
+const ang=c=>90*Math.tanh(c/40);                       // cents -> degrees (−90…+90)
+function pt(c,r){const a=Math.PI/2-ang(c)*Math.PI/180;return[150+r*Math.cos(a),150-r*Math.sin(a)];}
 (()=>{const[a,b]=pt(-5,120),[c,d]=pt(5,120);$("zone").setAttribute("d",`M${a} ${b} A120 120 0 0 1 ${c} ${d}`);
-  let s="";for(let k=-50;k<=50;k+=10){const[x1,y1]=pt(k,102),[x2,y2]=pt(k,k%50===0?88:95);
-  s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--muted)" stroke-width="${k===0?2.5:1.5}"/>`;}$("ticks").innerHTML=s;})();
-function needle(c){$("needle").style.transform=`rotate(${(Math.max(-50,Math.min(50,c))*1.8).toFixed(1)}deg)`;}
+  let s="";
+  [-100,-50,-30,-20,-10,-5,0,5,10,20,30,50,100].forEach(k=>{const big=k===0||Math.abs(k)===10||Math.abs(k)===50;
+    const[x1,y1]=pt(k,102),[x2,y2]=pt(k,big?88:95);
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--muted)" stroke-width="${k===0?2.5:1.5}"/>`;
+    if(Math.abs(k)===10||Math.abs(k)===50){const[tx,ty]=pt(k,76);s+=`<text x="${tx}" y="${ty+4}" font-size="10" fill="var(--muted)" text-anchor="middle" font-family="Menlo,monospace">${k>0?"+":""}${k}</text>`;}});
+  $("ticks").innerHTML=s;})();
+
+/* needle physics: a damped spring chasing the target angle, drawn every frame */
+let nTarget=0,nPos=0,nVel=0,nLast=0;
+function needle(c){nTarget=ang(c);}
+function needleFrame(t){
+  requestAnimationFrame(needleFrame);
+  const dt=Math.min(0.05,(t-(nLast||t))/1000);nLast=t;
+  const k=90,damp=13;                                   // stiffness / damping: quick, with a small overshoot
+  nVel+=(k*(nTarget-nPos)-damp*nVel)*dt;nPos+=nVel*dt;
+  $("needle").setAttribute("transform",`rotate(${nPos.toFixed(2)} 150 150)`);
+}
+requestAnimationFrame(needleFrame);
 
 /* ---------- reference tone ---------- */
 function playTone(){
@@ -200,7 +218,7 @@ function tick(now){
     if(!smooth)smooth=f;
     history.push(f);if(history.length>3)history.shift();
     const med=[...history].sort((a,b)=>a-b)[history.length>>1];
-    smooth=smooth*0.5+med*0.5;
+    smooth=smooth*0.35+med*0.65;
     show(smooth);lastHeard=now;
   }else if(now-lastHeard>2500){history=[];smooth=0;idle();}
 }
@@ -214,7 +232,7 @@ function show(f){
   $("note").innerHTML="";const n=document.createTextNode(nameOf(shownM).replace("♯",""));$("note").appendChild(n);
   if(nameOf(shownM).includes("♯")){const s=document.createElement("sup");s.textContent="♯";$("note").appendChild(s);}
   $("freq").textContent=`${f.toFixed(1)} Hz → 第${6-target}弦 ${freqOf(tm).toFixed(1)} Hz`;
-  needle(c);$("cents").textContent=(rc>0?"+":"")+rc;
+  needle(c);$("cents").textContent=Math.abs(c)>100?(c>0?"> +100":"< −100"):(rc>0?"+":"")+rc;
   const st=$("stage");st.className="stage "+(Math.abs(c)<=4?"in":Math.abs(c)<=15?"near":"off");
   $("hint").textContent=Math.abs(c)<=4?"✓ 準了":Math.abs(c)>100?(c>0?"太高了，鬆很多":"太低了，轉緊很多"):c>0?"偏高 · 放鬆一點":"偏低 · 轉緊一點";
   document.querySelectorAll(".s").forEach((b,i)=>b.classList.toggle("hit",i===target&&Math.abs(c)<=4));
