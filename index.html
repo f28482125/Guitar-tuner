@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>調音器</title>
-<meta name="theme-color" content="#1b1513">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,8 +14,8 @@
 <link rel="icon" href="icon-192.png">
 <style>
 :root{
-  --bg:#1b1513; --panel:#261e1b; --fg:#f1e9e2; --muted:#a8988d; --line:#3a2f2a;
-  --accent:#e0794a; --ok:#5cc48a; --warn:#e2b04a; --ink:#1b1513;
+  --bg:#000; --panel:#1c1c1e; --fg:#f2f2f2; --muted:#8e8e93; --line:#2c2c2e;
+  --ok:#8fb552; --okband:#2e9a6a; --okbandIn:#a6cf6a; --off:#f0603f; --ink:#000;
   --display:"Avenir Next","Helvetica Neue",system-ui,sans-serif;
   --body:-apple-system,"PingFang TC","Noto Sans TC",system-ui,sans-serif;
   --mono:ui-monospace,Menlo,"SF Mono",monospace;
@@ -23,50 +23,40 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;
-  -webkit-user-select:none;user-select:none;overscroll-behavior:none}
-.app{height:100%;display:flex;flex-direction:column;gap:14px;max-width:520px;margin:0 auto;
-  padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(16px,env(safe-area-inset-left,0px))}
-.top{display:flex;gap:8px;align-items:center;justify-content:space-between}
-select{appearance:none;-webkit-appearance:none;background:var(--panel);color:var(--fg);border:1px solid var(--line);
-  border-radius:10px;padding:8px 30px 8px 12px;font:inherit;font-size:14px;
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+.app{height:100%;display:flex;flex-direction:column;gap:12px;max-width:520px;margin:0 auto;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) max(14px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(14px,env(safe-area-inset-left,0px))}
+.top{display:flex;gap:8px;justify-content:space-between}
+select{appearance:none;-webkit-appearance:none;background:var(--panel);color:var(--fg);border:0;border-radius:9px;padding:7px 28px 7px 11px;font:inherit;font-size:14px;
   background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
-  background-position:calc(100% - 16px) 55%,calc(100% - 11px) 55%;background-size:5px 5px;background-repeat:no-repeat}
-.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:0}
-.note{font-family:var(--display);font-weight:700;font-size:min(32vw,150px);line-height:1;letter-spacing:-.03em;color:var(--muted);transition:color .2s}
-.note sup{font-size:.4em;vertical-align:.9em;margin-left:2px}
-.sub{font-family:var(--mono);color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;min-height:1.4em;text-align:center}
-.gauge{width:100%;max-width:380px}
-.gauge svg{width:100%;height:auto;display:block}
-.cents{font-family:var(--mono);font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;min-height:1.2em}
-.hint{font-size:17px;font-weight:500;min-height:1.5em;text-align:center}
-.in .note,.in .cents,.in .hint{color:var(--ok)}
-.near .note,.near .cents{color:var(--warn)}
-.off .note,.off .cents{color:var(--accent)}
+  background-position:calc(100% - 15px) 55%,calc(100% - 10px) 55%;background-size:5px 5px;background-repeat:no-repeat}
+.readout{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.num{display:grid;justify-items:center;font-variant-numeric:tabular-nums}
+.num b{font-family:var(--display);font-weight:500;font-size:26px;line-height:1.1}
+.num span{font-size:9px;letter-spacing:.14em;color:var(--muted)}
+.note{font-family:var(--display);font-weight:500;font-size:64px;line-height:1;min-width:1.6em;text-align:center}
+.note sub{font-size:.38em;vertical-align:-.1em}
+.note sup{font-size:.42em}
+.dim{opacity:.35}
+.trace{flex:1;min-height:0;position:relative;border-radius:4px;overflow:hidden;background:var(--panel)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .strings{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-.s{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:12px;padding:10px 0 8px;font:inherit;
-  display:grid;justify-items:center;gap:2px;cursor:pointer}
-.s b{font-family:var(--display);font-size:20px}
-.s span{font-family:var(--mono);font-size:10px;color:var(--muted)}
-.s.hit{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
-.s.lock{background:var(--fg);color:var(--ink)} .s.lock span{color:var(--ink)}
-.row{display:flex;gap:8px}
-.btn{flex:1;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:12px;padding:13px 10px;font:inherit;font-size:15px;font-weight:500;cursor:pointer}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--ink)}
-.btn[aria-pressed="true"]{border-color:var(--fg)}
-.small{font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
+.s{border:0;background:var(--panel);color:var(--fg);border-radius:10px;padding:8px 0 6px;font:inherit;display:grid;justify-items:center;gap:1px;cursor:pointer}
+.s b{font-family:var(--display);font-size:19px;font-weight:500}
+.s span{font-size:10px;color:var(--muted)}
+.s.hit{background:var(--ok);color:var(--ink)} .s.hit span{color:var(--ink)}
+.s.lock{box-shadow:inset 0 0 0 2px var(--fg)}
+.small{font-size:12px;color:var(--muted);text-align:center}
 .overlay{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center;z-index:5}
 .overlay h1{font-family:var(--display);font-size:30px;margin:0}
 .overlay p{margin:0;color:var(--muted);line-height:1.6;max-width:320px}
-.overlay .btn{flex:none;padding:15px 36px;font-size:17px}
-.meter{width:120px;height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:4px}
-.meter i{display:block;height:100%;background:var(--muted);transform-origin:left;transform:scaleX(0);transition:transform .05s}
+.go{border:0;background:var(--ok);color:var(--ink);font:inherit;font-size:17px;font-weight:600;border-radius:12px;padding:15px 36px;cursor:pointer}
 [hidden]{display:none!important}
-button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:focus-visible,select:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
 </style>
 </head>
 <body>
-<div class="app" id="app">
+<div class="app">
   <div class="top">
     <select id="tuning" aria-label="調弦法"></select>
     <select id="ref" aria-label="基準音">
@@ -74,37 +64,22 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
     </select>
   </div>
 
-  <div class="stage" id="stage">
+  <div class="readout" id="readout">
+    <div class="num"><b id="hz">–</b><span>HERTZ</span></div>
     <div class="note" id="note">–</div>
-    <div class="sub" id="freq">彈一條弦</div>
-    <div class="gauge">
-      <svg viewBox="0 0 300 165" aria-hidden="true">
-        <path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="var(--line)" stroke-width="12" stroke-linecap="round"/>
-        <path id="zone" fill="none" stroke="var(--ok)" stroke-width="12"/>
-        <g id="ticks"></g>
-        <line id="needle" x1="150" y1="150" x2="150" y2="40" stroke="var(--fg)" stroke-width="4" stroke-linecap="round"/>
-        <circle cx="150" cy="150" r="7" fill="var(--fg)"/>
-        <text x="22" y="163" font-size="11" fill="var(--muted)" font-family="Menlo,monospace">♭</text>
-        <text x="272" y="163" font-size="11" fill="var(--muted)" font-family="Menlo,monospace">♯</text>
-      </svg>
-    </div>
-    <div class="cents" id="cents"></div>
-    <div class="hint" id="hint"></div>
-    <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
+    <div class="num"><b id="cents">–</b><span>CENTS</span></div>
   </div>
 
+  <div class="trace" id="trace"><canvas id="cv"></canvas></div>
+
   <div class="strings" id="strings"></div>
-  <div class="small" id="modeLabel">自動偵測中 · 點一條弦可鎖定</div>
-  <div class="row">
-    <button class="btn" id="tone" type="button" aria-pressed="false">🔈 標準音</button>
-    <button class="btn" id="auto" type="button">自動偵測</button>
-  </div>
+  <div class="small" id="modeLabel"></div>
 </div>
 
 <div class="overlay" id="start">
   <h1>調音器</h1>
   <p>需要使用麥克風來聽你彈的音。聲音只在手機上分析，不會錄下或上傳。</p>
-  <button class="btn primary" id="go" type="button">開始調音</button>
+  <button class="go" id="go" type="button">開始調音</button>
   <p class="small" id="err"></p>
 </div>
 
@@ -118,74 +93,34 @@ const TUNINGS=[
   {name:"Open G",m:[38,43,50,55,59,62]},
   {name:"Open D",m:[38,45,50,54,57,62]},
 ];
+const IN_TUNE=5, RANGE=50;           // cents: green band half-width, half-width of the trace
 const store={get(k,d){try{const v=localStorage.getItem("tuner."+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem("tuner."+k,JSON.stringify(v))}catch(e){}}};
 let tIdx=Math.min(store.get("tuning",0),TUNINGS.length-1), ref=store.get("ref",440), lock=-1;
-let ctx=null, analyser=null, buf=null, toneNode=null, history=[], lastHeard=0, wakeLock=null;
+let ctx=null, analyser=null, buf=null;
 const $=id=>document.getElementById(id);
 const freqOf=m=>ref*Math.pow(2,(m-69)/12);
 const nameOf=m=>NAMES[((m%12)+12)%12];
 const octOf=m=>Math.floor(m/12)-1;
 
-/* ---------- UI setup ---------- */
+/* ---------- controls ---------- */
 TUNINGS.forEach((t,i)=>{const o=document.createElement("option");o.value=i;o.textContent=t.name;$("tuning").appendChild(o);});
-$("tuning").value=tIdx; $("ref").value=ref;
-$("tuning").onchange=e=>{tIdx=+e.target.value;store.set("tuning",tIdx);lock=-1;stopTone();renderStrings();};
-$("ref").onchange=e=>{ref=+e.target.value;store.set("ref",ref);stopTone();renderStrings();};
+$("tuning").value=tIdx;$("ref").value=ref;
+$("tuning").onchange=e=>{tIdx=+e.target.value;store.set("tuning",tIdx);lock=-1;renderStrings();};
+$("ref").onchange=e=>{ref=+e.target.value;store.set("ref",ref);};
 function renderStrings(){
   const box=$("strings");box.textContent="";
   TUNINGS[tIdx].m.forEach((m,i)=>{
-    const b=document.createElement("button");b.type="button";b.className="s"+(lock===i?" lock":"");b.id="s"+i;
+    const b=document.createElement("button");b.type="button";b.className="s"+(lock===i?" lock":"");
     const bb=document.createElement("b");bb.textContent=nameOf(m);
     const sp=document.createElement("span");sp.textContent=(6-i)+"弦";
-    b.append(bb,sp);
-    b.onclick=()=>{lock=(lock===i?-1:i);renderStrings();if(toneNode)playTone();};
-    box.appendChild(b);
+    b.append(bb,sp);b.onclick=()=>{lock=(lock===i?-1:i);renderStrings();};box.appendChild(b);
   });
-  $("modeLabel").textContent=lock<0?"自動偵測中 · 點一條弦可鎖定":`已鎖定第${6-lock}弦 ${nameOf(TUNINGS[tIdx].m[lock])}${octOf(TUNINGS[tIdx].m[lock])}`;
+  $("modeLabel").textContent=lock<0?"自動判斷弦 · 點一條弦可鎖定":`已鎖定第${6-lock}弦 · 再點一次解除`;
 }
-$("auto").onclick=()=>{lock=-1;renderStrings();};
-
-/* gauge scale: fine near the centre, compressed toward the ends (like a speedometer),
-   so the needle keeps moving even when the string is far off */
-const ang=c=>90*Math.tanh(c/40);                       // cents -> degrees (−90…+90)
-function pt(c,r){const a=Math.PI/2-ang(c)*Math.PI/180;return[150+r*Math.cos(a),150-r*Math.sin(a)];}
-(()=>{const[a,b]=pt(-5,120),[c,d]=pt(5,120);$("zone").setAttribute("d",`M${a} ${b} A120 120 0 0 1 ${c} ${d}`);
-  let s="";
-  [-100,-50,-30,-20,-10,-5,0,5,10,20,30,50,100].forEach(k=>{const big=k===0||Math.abs(k)===10||Math.abs(k)===50;
-    const[x1,y1]=pt(k,102),[x2,y2]=pt(k,big?88:95);
-    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--muted)" stroke-width="${k===0?2.5:1.5}"/>`;
-    if(Math.abs(k)===10||Math.abs(k)===50){const[tx,ty]=pt(k,76);s+=`<text x="${tx}" y="${ty+4}" font-size="10" fill="var(--muted)" text-anchor="middle" font-family="Menlo,monospace">${k>0?"+":""}${k}</text>`;}});
-  $("ticks").innerHTML=s;})();
-
-/* needle physics: a damped spring chasing the target angle, drawn every frame */
-let nTarget=0,nPos=0,nVel=0,nLast=0;
-function needle(c){nTarget=ang(c);}
-function needleFrame(t){
-  requestAnimationFrame(needleFrame);
-  const dt=Math.min(0.05,(t-(nLast||t))/1000);nLast=t;
-  const k=90,damp=13;                                   // stiffness / damping: quick, with a small overshoot
-  nVel+=(k*(nTarget-nPos)-damp*nVel)*dt;nPos+=nVel*dt;
-  $("needle").setAttribute("transform",`rotate(${nPos.toFixed(2)} 150 150)`);
-}
-requestAnimationFrame(needleFrame);
-
-/* ---------- reference tone ---------- */
-function playTone(){
-  stopTone();
-  const m=TUNINGS[tIdx].m[lock<0?0:lock];
-  const o=ctx.createOscillator(),g=ctx.createGain();
-  o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0,1,.45,.25,.12,.06]),new Float32Array(6)));
-  o.frequency.value=freqOf(m);g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(.25,ctx.currentTime+.08);
-  o.connect(g).connect(ctx.destination);o.start();toneNode={o,g};$("tone").setAttribute("aria-pressed","true");
-  if(lock<0){lock=0;renderStrings();}
-}
-function stopTone(){if(!toneNode)return;const{o,g}=toneNode;toneNode=null;const t=ctx.currentTime;
-  g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.06);o.stop(t+.08);
-  $("tone").setAttribute("aria-pressed","false");}
-$("tone").onclick=()=>{if(!ctx)return;toneNode?stopTone():playTone();};
 
 /* ---------- pitch detection (YIN) ---------- */
+let level=0;
 function yin(x,sr){
   const W=x.length>>1,minT=Math.floor(sr/1000),maxT=Math.min(W-2,Math.floor(sr/60));
   let e=0;for(let i=0;i<W;i++)e+=x[i]*x[i];level=Math.sqrt(e/W);if(level<0.0015)return null;
@@ -194,70 +129,98 @@ function yin(x,sr){
   const cm=new Float32Array(maxT+2);let run=0;cm[0]=1;
   for(let t=1;t<=maxT+1;t++){run+=d[t];cm[t]=run?d[t]*t/run:1;}
   let tau=-1;for(let t=minT;t<=maxT;t++){if(cm[t]<0.2){while(t+1<=maxT&&cm[t+1]<cm[t])t++;tau=t;break;}}
-  if(tau<0){ // no clear dip: accept the best one if it is still reasonably periodic
-    let best=1,bt=-1;for(let t=minT;t<=maxT;t++)if(cm[t]<best){best=cm[t];bt=t;}
-    if(best<0.35&&level>0.004)tau=bt;else return null;
-  }
+  if(tau<0){let best=1,bt=-1;for(let t=minT;t<=maxT;t++)if(cm[t]<best){best=cm[t];bt=t;}
+    if(best<0.35&&level>0.004)tau=bt;else return null;}
   if(tau<1||tau>maxT)return null;
   const a=cm[tau-1],b=cm[tau],c=cm[tau+1],den=a-2*b+c;return sr/(tau+(den?0.5*(a-c)/den:0));
 }
-let level=0, smooth=0, lastTick=0, pending=0;
-function tick(now){
-  requestAnimationFrame(tick);
-  if(now-lastTick<30)return; lastTick=now;   // ~30 readings a second
+
+/* ---------- reading: raw every frame, only a 3-sample median against glitches ---------- */
+let recent=[], pending=0, lastF=0, lastHeard=0, target=0;
+function read(now){
   analyser.getFloatTimeDomainData(buf);
-  const f=toneNode?null:yin(buf,ctx.sampleRate);
-  $("lvl").style.transform=`scaleX(${Math.min(1,Math.sqrt(level)*6).toFixed(3)})`;
-  if(f&&f>60&&f<1100){
-    // a new note (more than a semitone away) resets the smoothing so the display jumps right away
-    // …but only once two readings in a row agree, so a stray reading can't hijack the display
-    if(smooth&&Math.abs(1200*Math.log2(f/smooth))>80){
-      if(pending&&Math.abs(1200*Math.log2(f/pending))<50){history=[pending];smooth=f;pending=0;}
-      else{pending=f;return;}
-    }else pending=0;
-    if(!smooth)smooth=f;
-    history.push(f);if(history.length>3)history.shift();
-    const med=[...history].sort((a,b)=>a-b)[history.length>>1];
-    smooth=smooth*0.35+med*0.65;
-    show(smooth);lastHeard=now;
-  }else if(now-lastHeard>2500){history=[];smooth=0;idle();}
+  const f=yin(buf,ctx.sampleRate);
+  if(!(f&&f>60&&f<1100)){ if(now-lastHeard>400)recent=[]; return null; }
+  // a jump of more than a semitone must be confirmed by the next frame
+  if(lastF&&Math.abs(1200*Math.log2(f/lastF))>80&&now-lastHeard<400){
+    if(!(pending&&Math.abs(1200*Math.log2(f/pending))<50)){pending=f;return null;}
+    recent=[];
+  }
+  pending=0;recent.push(f);if(recent.length>3)recent.shift();
+  const med=[...recent].sort((a,b)=>a-b)[recent.length>>1];
+  lastF=med;lastHeard=now;return med;
 }
-function show(f){
+function centsOf(f){
   const midi=69+12*Math.log2(f/ref), ms=TUNINGS[tIdx].m;
-  let target;
   if(lock>=0)target=lock;else{let bc=1e9;ms.forEach((m,i)=>{const c=Math.abs(midi-m);if(c<bc){bc=c;target=i;}});}
-  const tm=ms[target], c=(midi-tm)*100, rc=Math.round(c);
-  // if far from any string, show the actual nearest note instead
-  const shownM=Math.abs(c)>100?Math.round(midi):tm;
-  $("note").innerHTML="";const n=document.createTextNode(nameOf(shownM).replace("♯",""));$("note").appendChild(n);
-  if(nameOf(shownM).includes("♯")){const s=document.createElement("sup");s.textContent="♯";$("note").appendChild(s);}
-  $("freq").textContent=`${f.toFixed(1)} Hz → 第${6-target}弦 ${freqOf(tm).toFixed(1)} Hz`;
-  needle(c);$("cents").textContent=Math.abs(c)>100?(c>0?"> +100":"< −100"):(rc>0?"+":"")+rc;
-  const st=$("stage");st.className="stage "+(Math.abs(c)<=4?"in":Math.abs(c)<=15?"near":"off");
-  $("hint").textContent=Math.abs(c)<=4?"✓ 準了":Math.abs(c)>100?(c>0?"太高了，鬆很多":"太低了，轉緊很多"):c>0?"偏高 · 放鬆一點":"偏低 · 轉緊一點";
-  document.querySelectorAll(".s").forEach((b,i)=>b.classList.toggle("hit",i===target&&Math.abs(c)<=4));
+  let tm=ms[target], c=(midi-tm)*100;
+  if(Math.abs(c)>100&&lock<0){tm=Math.round(midi);c=(midi-tm)*100;target=-1;}  // far from any string: chromatic note
+  return {tm,c};
 }
-function idle(){$("stage").className="stage";$("note").textContent="–";$("freq").textContent="彈一條弦";$("cents").textContent="";$("hint").textContent="";needle(0);
-  document.querySelectorAll(".s").forEach(b=>b.classList.remove("hit"));}
+
+/* ---------- trace (newest at the top, scrolling down) ---------- */
+const cv=$("cv"),g=cv.getContext("2d");let W=0,H=0,DPR=1,hist=[];
+function fit(){DPR=window.devicePixelRatio||1;const r=cv.getBoundingClientRect();W=Math.round(r.width*DPR);H=Math.round(r.height*DPR);cv.width=W;cv.height=H;}
+new ResizeObserver(fit).observe($("trace"));fit();
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL={panel:css("--panel"),ok:css("--ok"),band:css("--okband"),bandIn:css("--okbandIn"),off:css("--off"),fg:css("--fg"),line:css("--line")};
+const xOf=c=>W/2+Math.max(-1,Math.min(1,c/RANGE))*(W/2-4*DPR);
+function draw(){
+  const step=2*DPR, rows=Math.ceil(H/step)+1;
+  if(hist.length>rows)hist.length=rows;
+  const cur=hist.find(v=>v!=null), live=hist[0]!=null||hist[1]!=null||hist[2]!=null;
+  const inTune=live&&cur!=null&&Math.abs(cur)<=IN_TUNE;
+  g.fillStyle=inTune?COL.ok:COL.panel;g.fillRect(0,0,W,H);
+  // red block between the green band and where the note is now
+  if(live&&cur!=null&&!inTune){const x0=xOf(cur>0?IN_TUNE:-IN_TUNE),x1=xOf(cur);g.fillStyle=COL.off;g.fillRect(Math.min(x0,x1),0,Math.abs(x1-x0),H);}
+  // green centre band
+  const b0=xOf(-IN_TUNE),b1=xOf(IN_TUNE);g.fillStyle=inTune?COL.bandIn:COL.band;g.fillRect(b0,0,b1-b0,H);
+  g.fillStyle=inTune?"rgba(255,255,255,.55)":"rgba(255,255,255,.35)";g.fillRect(W/2-0.75*DPR,0,1.5*DPR,H);
+  // the trace itself
+  g.strokeStyle=COL.fg;g.lineWidth=2*DPR;g.lineJoin="round";g.beginPath();let pen=false;
+  for(let i=0;i<hist.length;i++){const v=hist[i];if(v==null){pen=false;continue;}
+    const x=xOf(v),y=i*step;if(pen)g.lineTo(x,y);else{g.moveTo(x,y);pen=true;}}
+  g.stroke();
+}
+
+/* ---------- numbers ---------- */
+function setNote(m){const n=$("note");n.textContent="";const nm=nameOf(m);n.append(nm.replace("♯",""));
+  if(nm.includes("♯")){const s=document.createElement("sup");s.textContent="♯";n.appendChild(s);}
+  const o=document.createElement("sub");o.textContent=octOf(m);n.appendChild(o);}
+function showNumbers(f,tm,c){
+  $("readout").classList.remove("dim");
+  $("hz").textContent=f.toFixed(1);
+  $("cents").textContent=(c>=0?"+":"")+(Math.abs(c)>=100?Math.round(c):c.toFixed(1));
+  setNote(tm);
+  document.querySelectorAll(".s").forEach((b,i)=>b.classList.toggle("hit",i===target&&Math.abs(c)<=IN_TUNE));
+}
+
+/* ---------- main loop: one reading per screen frame ---------- */
+function frame(now){
+  requestAnimationFrame(frame);
+  const f=read(now);
+  if(f){const {tm,c}=centsOf(f);hist.unshift(c);showNumbers(f,tm,c);}
+  else{hist.unshift(null);if(now-lastHeard>1200){$("readout").classList.add("dim");document.querySelectorAll(".s.hit").forEach(b=>b.classList.remove("hit"));}}
+  draw();
+}
 
 /* ---------- start ---------- */
+let wakeLock=null;
 async function keepAwake(){try{if("wakeLock" in navigator&&document.visibilityState==="visible")wakeLock=await navigator.wakeLock.request("screen");}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){keepAwake();if(ctx&&ctx.state!=="running")ctx.resume();}});
 $("go").onclick=async()=>{
   $("err").textContent="";
   try{
-    ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
-    await ctx.resume();
+    ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();
     const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    const src=ctx.createMediaStreamSource(stream);
-    analyser=ctx.createAnalyser();analyser.fftSize=4096;buf=new Float32Array(analyser.fftSize);
-    src.connect(analyser);
-    $("start").hidden=true;keepAwake();requestAnimationFrame(tick);
+    analyser=ctx.createAnalyser();analyser.fftSize=2048;buf=new Float32Array(analyser.fftSize);
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    $("start").hidden=true;fit();keepAwake();requestAnimationFrame(frame);
   }catch(e){
     $("err").textContent=(e&&e.name==="NotAllowedError")?"麥克風被拒絕了。到「設定 → Safari → 麥克風」改成允許，再回來點一次。":"無法開啟麥克風："+(e&&e.message||e);
   }
 };
-renderStrings();idle();
+renderStrings();$("readout").classList.add("dim");draw();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
