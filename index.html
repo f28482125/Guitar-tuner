@@ -194,6 +194,7 @@ function tick(now){
   analyser.getFloatTimeDomainData(buf);                 // one reading per screen frame (~60 a second)
   const f=now<muteUntil?null:yin(buf,ctx.sampleRate);
   $("lvl").style.transform=`scaleX(${Math.min(1,Math.sqrt(level)*6).toFixed(3)})`;
+  if(now>=muteUntil)onsetCheck(now);
   if(f&&f>60&&f<1100){
     // a new note (more than a semitone away) resets the smoothing so the display jumps right away
     // …but only once two readings in a row agree, so a stray reading can't hijack the display
@@ -205,6 +206,7 @@ function tick(now){
     history.push(f);if(history.length>3)history.shift();
     const med=[...history].sort((a,b)=>a-b)[history.length>>1];
     smooth=med;                                         // no extra smoothing, the needle spring does the rest
+    if(now-Math.max(lastHeard,muteUntil)>300){chimed=false;inSince=0;}  // came back after a real pause (not our own chime): a new attempt
     show(smooth);lastHeard=now;
   }else if(now-lastHeard>2500){history=[];smooth=0;idle();}
 }
@@ -225,25 +227,35 @@ function show(f){
   checkInTune(c,tIdx+":"+tm);
 }
 
-/* ---------- "in tune" chime: held within ±4 cents (same as the green "in tune" state) for half a second ---------- */
-let soundOn=store.get("sound",true), inSince=0, chimed=false, chimeKey=null, muteUntil=0;
+/* ---------- "in tune" chime ----------
+   Rings every time a string lands in tune: on each new pluck, and again whenever the
+   string goes clearly off (> 6 cents) and comes back within ±4 cents (the green state). */
+let soundOn=store.get("sound",true), inSince=0, chimed=false, chimeKey=null, muteUntil=0, lvlSlow=0, lastOnset=0, lastChime=0;
 function paintBell(){$("bell").textContent=soundOn?"🔔":"🔕";$("bell").setAttribute("aria-pressed",soundOn);}
-$("bell").onclick=()=>{soundOn=!soundOn;store.set("sound",soundOn);paintBell();};paintBell();
+$("bell").onclick=()=>{soundOn=!soundOn;store.set("sound",soundOn);paintBell();if(ctx&&ctx.state!=="running")ctx.resume();};paintBell();
+function onsetCheck(now){
+  // a new pluck: the input level jumps well above its recent average
+  if(level>0.008&&level>lvlSlow*2&&now-lastOnset>250){lastOnset=now;chimed=false;inSince=0;}
+  lvlSlow=lvlSlow*0.9+level*0.1;
+}
 function checkInTune(c,key){
   const t=performance.now();
   if(key!==chimeKey){chimeKey=key;chimed=false;inSince=0;}
-  if(Math.abs(c)<=4){if(!inSince)inSince=t;if(!chimed&&t-inSince>=500){chimed=true;chime();}}
-  else{inSince=0;if(Math.abs(c)>8)chimed=false;}         // detuned again: ready to chime next time
+  if(Math.abs(c)<=4){
+    if(!inSince)inSince=t;
+    if(!chimed&&t-inSince>=200&&t-lastChime>700){chimed=true;lastChime=t;chime();}
+  }else if(Math.abs(c)>6){inSince=0;chimed=false;}     // small wobbles (4–6) don't restart the count
 }
 function chime(){
   window.__chimes=(window.__chimes||0)+1;
-  $("stage").classList.add("pop");setTimeout(()=>$("stage").classList.remove("pop"),450);
+  $("stage").classList.remove("pop");void $("stage").offsetWidth;$("stage").classList.add("pop");
   if(!soundOn||!ctx)return;
-  muteUntil=performance.now()+650;                      // don't let the mic hear our own chime
-  const t=ctx.currentTime;
+  if(ctx.state!=="running")ctx.resume();
+  muteUntil=performance.now()+600;                      // don't let the mic hear our own chime
+  const t=ctx.currentTime+0.02;
   [[1568,0],[2093,0.09]].forEach(([f,d])=>{
     const o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.value=f;
-    g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(0.3,t+d+0.01);g.gain.exponentialRampToValueAtTime(0.001,t+d+0.55);
+    g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(0.45,t+d+0.01);g.gain.exponentialRampToValueAtTime(0.001,t+d+0.55);
     o.connect(g).connect(ctx.destination);o.start(t+d);o.stop(t+d+0.6);
   });
 }
@@ -251,22 +263,48 @@ function idle(){$("stage").className="stage";$("note").textContent="–";$("freq
   document.querySelectorAll(".s").forEach(b=>b.classList.remove("hit"));}
 
 /* ---------- start ---------- */
+let stream=null, src=null, running=false;
 async function keepAwake(){try{if("wakeLock" in navigator&&document.visibilityState==="visible")wakeLock=await navigator.wakeLock.request("screen");}catch(e){}}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){keepAwake();if(ctx&&ctx.state!=="running")ctx.resume();}});
+async function startMic(){
+  ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
+  // resume() never settles without a tap on some browsers, so wait at most 300 ms
+  if(ctx.state!=="running")await Promise.race([ctx.resume().catch(()=>{}),new Promise(r=>setTimeout(r,300))]);
+  const live=stream&&stream.getAudioTracks().some(t=>t.readyState==="live");
+  if(!live){
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    if(src)src.disconnect();
+    src=ctx.createMediaStreamSource(stream);
+    if(!analyser){analyser=ctx.createAnalyser();analyser.fftSize=2048;buf=new Float32Array(analyser.fftSize);}
+    src.connect(analyser);
+  }
+  if(!running){running=true;requestAnimationFrame(tick);}
+  return ctx.state==="running";
+}
+function ready(){$("start").hidden=true;keepAwake();}
 $("go").onclick=async()=>{
   $("err").textContent="";
-  try{
-    ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
-    await ctx.resume();
-    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    const src=ctx.createMediaStreamSource(stream);
-    analyser=ctx.createAnalyser();analyser.fftSize=2048;buf=new Float32Array(analyser.fftSize);
-    src.connect(analyser);
-    $("start").hidden=true;keepAwake();requestAnimationFrame(tick);
-  }catch(e){
-    $("err").textContent=(e&&e.name==="NotAllowedError")?"麥克風被拒絕了。到「設定 → Safari → 麥克風」改成允許，再回來點一次。":"無法開啟麥克風："+(e&&e.message||e);
-  }
+  try{await startMic();ready();}
+  catch(e){$("err").textContent=(e&&e.name==="NotAllowedError")?"麥克風被拒絕了。到「設定 → App → Safari → 麥克風」改成「允許」，再回來點一次。":"無法開啟麥克風："+(e&&e.message||e);}
 };
+// Already allowed? Start by itself, no button needed.
+(async()=>{
+  try{
+    const st=navigator.permissions&&await navigator.permissions.query({name:"microphone"});
+    if(st&&st.state==="granted"){
+      $("go").textContent="繼續調音";
+      if(await startMic())ready();
+      else{ // the mic is on, audio just needs one tap: no permission prompt
+        $("go").textContent="點一下開始";
+        document.addEventListener("pointerdown",async()=>{await startMic().catch(()=>{});ready();},{once:true});
+      }
+    }
+  }catch(e){}
+})();
+// Coming back from the background: iOS may have stopped the mic or paused audio.
+document.addEventListener("visibilitychange",async()=>{
+  if(document.visibilityState!=="visible"||!running)return;
+  keepAwake();try{await startMic();}catch(e){$("start").hidden=false;}
+});
 renderStrings();idle();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
