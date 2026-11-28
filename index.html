@@ -59,6 +59,8 @@ select{appearance:none;-webkit-appearance:none;background:var(--panel);color:var
 .overlay h1{font-family:var(--display);font-size:30px;margin:0}
 .overlay p{margin:0;color:var(--muted);line-height:1.6;max-width:320px}
 .overlay .btn{flex:none;padding:15px 36px;font-size:17px}
+.meter{width:120px;height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:4px}
+.meter i{display:block;height:100%;background:var(--muted);transform-origin:left;transform:scaleX(0);transition:transform .05s}
 [hidden]{display:none!important}
 button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
@@ -80,7 +82,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
         <path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="var(--line)" stroke-width="12" stroke-linecap="round"/>
         <path id="zone" fill="none" stroke="var(--ok)" stroke-width="12"/>
         <g id="ticks"></g>
-        <line id="needle" x1="150" y1="150" x2="150" y2="40" stroke="var(--fg)" stroke-width="4" stroke-linecap="round" style="transform-origin:150px 150px;transition:transform .12s linear"/>
+        <line id="needle" x1="150" y1="150" x2="150" y2="40" stroke="var(--fg)" stroke-width="4" stroke-linecap="round" style="transform-origin:150px 150px;transition:transform .06s linear"/>
         <circle cx="150" cy="150" r="7" fill="var(--fg)"/>
         <text x="22" y="163" font-size="11" fill="var(--muted)" font-family="Menlo,monospace">♭</text>
         <text x="272" y="163" font-size="11" fill="var(--muted)" font-family="Menlo,monospace">♯</text>
@@ -88,6 +90,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outlin
     </div>
     <div class="cents" id="cents"></div>
     <div class="hint" id="hint"></div>
+    <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
   </div>
 
   <div class="strings" id="strings"></div>
@@ -167,25 +170,39 @@ $("tone").onclick=()=>{if(!ctx)return;toneNode?stopTone():playTone();};
 /* ---------- pitch detection (YIN) ---------- */
 function yin(x,sr){
   const W=x.length>>1,minT=Math.floor(sr/1000),maxT=Math.min(W-2,Math.floor(sr/60));
-  let e=0;for(let i=0;i<W;i++)e+=x[i]*x[i];if(Math.sqrt(e/W)<0.006)return null;
+  let e=0;for(let i=0;i<W;i++)e+=x[i]*x[i];level=Math.sqrt(e/W);if(level<0.0015)return null;
   const d=new Float32Array(maxT+2);
   for(let t=1;t<=maxT+1;t++){let s=0;for(let i=0;i<W;i++){const v=x[i]-x[i+t];s+=v*v;}d[t]=s;}
   const cm=new Float32Array(maxT+2);let run=0;cm[0]=1;
   for(let t=1;t<=maxT+1;t++){run+=d[t];cm[t]=run?d[t]*t/run:1;}
-  let tau=-1;for(let t=minT;t<=maxT;t++){if(cm[t]<0.12){while(t+1<=maxT&&cm[t+1]<cm[t])t++;tau=t;break;}}
-  if(tau<0)return null;
+  let tau=-1;for(let t=minT;t<=maxT;t++){if(cm[t]<0.2){while(t+1<=maxT&&cm[t+1]<cm[t])t++;tau=t;break;}}
+  if(tau<0){ // no clear dip: accept the best one if it is still reasonably periodic
+    let best=1,bt=-1;for(let t=minT;t<=maxT;t++)if(cm[t]<best){best=cm[t];bt=t;}
+    if(best<0.35&&level>0.004)tau=bt;else return null;
+  }
+  if(tau<1||tau>maxT)return null;
   const a=cm[tau-1],b=cm[tau],c=cm[tau+1],den=a-2*b+c;return sr/(tau+(den?0.5*(a-c)/den:0));
 }
-function tick(){
+let level=0, smooth=0, lastTick=0, pending=0;
+function tick(now){
+  requestAnimationFrame(tick);
+  if(now-lastTick<30)return; lastTick=now;   // ~30 readings a second
   analyser.getFloatTimeDomainData(buf);
   const f=toneNode?null:yin(buf,ctx.sampleRate);
-  const now=performance.now();
+  $("lvl").style.transform=`scaleX(${Math.min(1,Math.sqrt(level)*6).toFixed(3)})`;
   if(f&&f>60&&f<1100){
-    history.push(f);if(history.length>5)history.shift();
+    // a new note (more than a semitone away) resets the smoothing so the display jumps right away
+    // …but only once two readings in a row agree, so a stray reading can't hijack the display
+    if(smooth&&Math.abs(1200*Math.log2(f/smooth))>80){
+      if(pending&&Math.abs(1200*Math.log2(f/pending))<50){history=[pending];smooth=f;pending=0;}
+      else{pending=f;return;}
+    }else pending=0;
+    if(!smooth)smooth=f;
+    history.push(f);if(history.length>3)history.shift();
     const med=[...history].sort((a,b)=>a-b)[history.length>>1];
-    show(med);lastHeard=now;
-  }else if(now-lastHeard>1500){history=[];idle();}
-  setTimeout(tick,60);
+    smooth=smooth*0.5+med*0.5;
+    show(smooth);lastHeard=now;
+  }else if(now-lastHeard>2500){history=[];smooth=0;idle();}
 }
 function show(f){
   const midi=69+12*Math.log2(f/ref), ms=TUNINGS[tIdx].m;
@@ -217,7 +234,7 @@ $("go").onclick=async()=>{
     const src=ctx.createMediaStreamSource(stream);
     analyser=ctx.createAnalyser();analyser.fftSize=4096;buf=new Float32Array(analyser.fftSize);
     src.connect(analyser);
-    $("start").hidden=true;keepAwake();tick();
+    $("start").hidden=true;keepAwake();requestAnimationFrame(tick);
   }catch(e){
     $("err").textContent=(e&&e.name==="NotAllowedError")?"麥克風被拒絕了。到「設定 → Safari → 麥克風」改成允許，再回來點一次。":"無法開啟麥克風："+(e&&e.message||e);
   }
